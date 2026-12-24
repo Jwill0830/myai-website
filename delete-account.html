@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delete Account — Solas</title>
+<meta name="description" content="Delete your Solas account in the app or by email. Learn what data is removed and how to request deletion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080810;--bg2:#0E0E1A;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.12);--text:#F0EFF8;--text2:rgba(240,239,248,0.55);--text3:rgba(240,239,248,0.30);--accent:#0A84FF;--green:#30D158;--serif:'Instrument Serif',Georgia,serif;--sans:'DM Sans',system-ui,sans-serif}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:20px 48px;background:rgba(8,8,16,0.88);backdrop-filter:blur(24px);border-bottom:0.5px solid var(--border)}
+.nav-logo{font-family:var(--serif);font-size:22px;color:var(--text);text-decoration:none}
+.nav-back{font-size:14px;color:var(--text2);text-decoration:none;transition:color 0.2s}
+.nav-back:hover{color:var(--text)}
+.content{max-width:780px;margin:0 auto;padding:140px 40px 100px}
+h1{font-family:var(--serif);font-size:clamp(40px,6vw,60px);letter-spacing:-1.5px;line-height:1.08;margin-bottom:12px}
+.hero-sub{font-size:18px;color:var(--text2);font-weight:300;margin-bottom:48px}
+h2{font-size:22px;font-weight:500;margin:0 0 16px;font-family:var(--serif);letter-spacing:-0.5px}
+p{color:var(--text2);font-weight:300;margin-bottom:14px}
+p:last-child{margin-bottom:0}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.card{background:var(--bg2);border:0.5px solid var(--border2);border-radius:20px;padding:32px;margin-bottom:28px}
+.card-kicker{font-size:12px;font-weight:600;letter-spacing:0.8px;color:var(--text3);text-transform:uppercase;margin-bottom:10px}
+.steps{margin:8px 0 0 20px;color:var(--text2);font-weight:300}
+.steps li{margin-bottom:8px}
+.steps li:last-child{margin-bottom:0}
+.deleted-list{margin:8px 0 0 20px;color:var(--text2);font-weight:300}
+.deleted-list li{margin-bottom:8px}
+.deleted-list li:last-child{margin-bottom:0}
+.note{background:rgba(10,132,255,0.08);border:0.5px solid rgba(10,132,255,0.22);border-radius:14px;padding:20px 24px;margin:8px 0 28px}
+.note p{color:var(--text);font-weight:400;margin:0}
+footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;max-width:1120px;margin:0 auto}
+.footer-logo{font-family:var(--serif);font-size:16px;color:var(--text2)}
+.footer-links{display:flex;gap:24px;flex-wrap:wrap}
+.footer-links a{font-size:13px;color:var(--text3);text-decoration:none}
+.footer-links a:hover{color:var(--text2)}
+.footer-copy{font-size:13px;color:var(--text3)}
+@media(max-width:768px){nav{padding:16px 20px}.content{padding:110px 20px 80px}.card{padding:24px}footer{padding:24px 20px;flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Solas</a>
+  <a href="/" class="nav-back">← Back to home</a>
+</nav>
+
+<div class="content">
+  <h1>Delete your account</h1>
+  <p class="hero-sub">You can delete your Solas account and associated data from the app, or by sending a request to our team.</p>
+
+  <div class="card">
+    <div class="card-kicker">Option 1</div>
+    <h2>Delete in the app</h2>
+    <p>If you can sign in to Solas, this is the fastest way to delete your account:</p>
+    <ol class="steps">
+      <li>Open Solas and go to <strong style="color:var(--text);font-weight:500">Profile</strong>.</li>
+      <li>Open <strong style="color:var(--text);font-weight:500">Account Settings</strong>.</li>
+      <li>Tap <strong style="color:var(--text);font-weight:500">Delete Account</strong> and confirm.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="card-kicker">Option 2</div>
+    <h2>Request deletion by email</h2>
+    <p>If you cannot access the app, email a deletion request from the address on your Solas account to <a href="mailto:support@get-solas.com?subject=Delete%20my%20account">support@get-solas.com</a> or <a href="mailto:privacy@get-solas.com?subject=Delete%20my%20account">privacy@get-solas.com</a>.</p>
+    <p>Use the subject line “Delete my account” and include the email address associated with your account so we can verify the request. This matches the deletion options described in our <a href="/privacy">Privacy Policy</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>What is deleted</h2>
+    <p>When your account is deleted, we remove the data tied to that account, including:</p>
+    <ul class="deleted-list">
+      <li>Account profile information</li>
+      <li>Health and nutrition logs</li>
+      <li>Chat history with Solas</li>
+      <li>Connected wearable tokens</li>
+    </ul>
+  </div>
+
+  <div class="note">
+    <p>For full retention periods, legal exceptions, and other privacy rights, see our <a href="/privacy">Privacy Policy</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Subscriptions</h2>
+    <p>Deleting your Solas account does not cancel an App Store subscription. If you have Solas Pro, cancel it in iOS Settings → Apple ID → Subscriptions so billing does not continue.</p>
+    <p>Need help with deletion or anything else? Visit <a href="/CustomerSupport.html">Support</a>.</p>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">Solas</div>
+  <div class="footer-links">
+    <a href="/privacy.html">Privacy</a>
+    <a href="/tos.html">Terms</a>
+    <a href="/CustomerSupport.html">Support</a>
+    <a href="/delete-account">Delete account</a>
+  </div>
+  <div class="footer-copy">© 2026 Solas. Made in Santa Ana, CA.</div>
+</footer>
+</body>
+</html>
