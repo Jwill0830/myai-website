@@ -53,7 +53,7 @@
     <li><strong>Health and Fitness Data:</strong> Nutrition logs, meal entries, workout records, health metrics (steps, sleep, HRV, heart rate, weight), and wearable device data</li>
     <li><strong>Goals and Preferences:</strong> Health goals, dietary preferences, fitness targets, and coaching preferences</li>
     <li><strong>Communications:</strong> Messages and queries you send to the AI coach, support requests, and feedback</li>
-    <li><strong>Payment Information:</strong> Billing information processed by Stripe. We do not store full payment card numbers.</li>
+    <li><strong>Payment and Subscription Information:</strong> If you subscribe on the web, billing information is processed by Stripe. If you subscribe in the iOS app, payment is processed by Apple through In-App Purchase. RevenueCat processes subscription entitlement and billing-state information so we can determine whether your account has Pro access. We do not store full payment card numbers.</li>
     <li><strong>Documents:</strong> Any documents you upload to the Document Vault feature</li>
   </ul>
 
@@ -62,6 +62,7 @@
     <li>Usage data, features accessed, session data</li>
     <li>Device type, operating system, app version, device identifiers</li>
     <li>IP address, access times, error logs, and performance data</li>
+    <li>Error and crash diagnostics collected through Sentry, including stack traces, app version, operating system version, and anonymized request and device metadata</li>
     <li>Anonymized usage patterns for service improvement</li>
   </ul>
 
@@ -99,7 +100,14 @@
 
   <h2>5. Data Sharing and Disclosure</h2>
   <p>We may share your information only in these limited circumstances:</p>
-  <p><strong>5.1 Service Providers.</strong> Trusted third-party providers who assist in operating the Services (cloud hosting, database services, AI model providers, payment processing, error tracking). All are contractually bound to protect your data.</p>
+  <p><strong>5.1 Service Providers.</strong> Trusted third-party providers who assist in operating the Services (cloud hosting, database services, AI model providers, payment processing, subscription entitlement management, error tracking). All are contractually bound to protect your data.</p>
+  <p><strong>5.1.1 Subprocessors.</strong> We use the following subprocessors to operate the Services:</p>
+  <ul>
+    <li><strong>Sentry</strong> — error monitoring and crash reporting. Sentry receives technical diagnostics such as stack traces, app and operating system version, and anonymized request and device metadata. PHI and health-data scrubbing is enabled: our <code>before_send</code> / <code>beforeSend</code> hooks strip authentication headers, email addresses, health data, nutrition data, wearable data, and AI chat payloads before events are sent to Sentry.</li>
+    <li><strong>RevenueCat</strong> — subscription entitlement and billing-state management for Solas Pro.</li>
+    <li><strong>Apple App Store</strong> — In-App Purchase processing and subscription billing for iOS subscriptions.</li>
+    <li><strong>Stripe</strong> — payment processing for web subscriptions.</li>
+  </ul>
   <p><strong>5.2 Third-Party Integrations.</strong> When you authorize integrations, we share the minimum data necessary to provide that integration.</p>
   <p><strong>5.3 Legal Requirements.</strong> If required by law, court order, or to protect the safety of any person.</p>
   <p><strong>5.4 Business Transfers.</strong> In the event of a merger or acquisition, with notice provided before transfer.</p>
@@ -120,7 +128,7 @@
   <h2>7. Your Rights and Choices</h2>
   <p><strong>Access and Correction:</strong> Update your information through the app's Profile and Settings sections at any time.</p>
   <p><strong>Data Export:</strong> Request a copy of your data by contacting privacy@get-solas.com. Delivered within 30 days.</p>
-  <p><strong>Data Deletion:</strong> Request account deletion through the app or by contacting support@get-solas.com. Processed within 30 days.</p>
+  <p><strong>Data Deletion:</strong> Request account deletion through the app, on our <a href="/delete-account">account deletion page</a>, or by contacting <a href="mailto:support@get-solas.com">support@get-solas.com</a>. Processed within 30 days. Deleting your account does not cancel an Apple In-App Purchase subscription; cancel it separately in iOS Settings → Apple ID → Subscriptions.</p>
   <p><strong>Memory Management:</strong> Review, confirm, reject, and delete individual memory entries and profile facts through the Profile section.</p>
   <p><strong>Marketing Communications:</strong> Opt out of promotional communications at any time.</p>
   <p><strong>Integration Disconnection:</strong> Disconnect any wearable or integration at any time through the Devices section.</p>
