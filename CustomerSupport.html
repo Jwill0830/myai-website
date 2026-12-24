@@ -36,7 +36,14 @@ h2{font-size:22px;font-weight:500;margin-bottom:20px;font-family:var(--serif);le
 .faq-a{max-height:0;overflow:hidden;transition:max-height 0.3s ease,padding 0.3s ease}
 .faq-a-inner{padding:0 24px 20px;font-size:14px;color:var(--text2);font-weight:300;line-height:1.7}
 .faq-item.open .faq-arrow{transform:rotate(180deg)}
-.faq-item.open .faq-a{max-height:300px}
+.faq-item.open .faq-a{max-height:420px}
+.faq-a-inner a{color:var(--accent);text-decoration:none}
+.faq-a-inner a:hover{text-decoration:underline}
+.account-deletion{background:var(--bg2);border:0.5px solid var(--border2);border-radius:20px;padding:32px;margin-bottom:48px}
+.account-deletion p{color:var(--text2);font-weight:300;margin-bottom:12px}
+.account-deletion p:last-child{margin-bottom:0}
+.account-deletion a{color:var(--accent);text-decoration:none}
+.account-deletion a:hover{text-decoration:underline}
 .in-app-note{background:rgba(48,209,88,0.08);border:0.5px solid rgba(48,209,88,0.2);border-radius:14px;padding:24px;margin-bottom:48px}
 .in-app-note p{color:var(--text);margin:0;font-weight:400;font-size:15px}
 .in-app-note strong{color:var(--green)}
@@ -95,7 +102,7 @@ footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align
     </div>
     <div class="faq-item">
       <button class="faq-q" onclick="toggle(this)">How do I delete my account and data? <span class="faq-arrow">▾</span></button>
-      <div class="faq-a"><div class="faq-a-inner">Go to Profile → Export My Data to download everything first if you'd like a copy. Then email jack@trysolasapp.com with "Delete my account" in the subject line, and we'll permanently delete your account and all associated data within 30 days.</div></div>
+      <div class="faq-a"><div class="faq-a-inner">You can delete your account in the app: Profile → Account Settings → Delete Account. You can also request deletion by email. Full instructions, including what is deleted, are on our <a href="/delete-account">account deletion page</a>.</div></div>
     </div>
     <div class="faq-item">
       <button class="faq-q" onclick="toggle(this)">Why isn't my wearable data showing up? <span class="faq-arrow">▾</span></button>
@@ -105,6 +112,11 @@ footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align
       <button class="faq-q" onclick="toggle(this)">Is Solas a medical app? <span class="faq-arrow">▾</span></button>
       <div class="faq-a"><div class="faq-a-inner">No. Solas is a personal wellness assistant, not a medical device. It provides general health and nutrition information to help you reach your personal goals. It does not diagnose conditions, prescribe treatments, or replace professional medical advice. Always consult a qualified healthcare provider for medical questions.</div></div>
     </div>
+  </div>
+
+  <h2>Account deletion</h2>
+  <div class="account-deletion">
+    <p>You can delete your Solas account in the app or by email. See <a href="/delete-account">Delete your Solas account</a> for both paths, what data is removed, and a link to our Privacy Policy.</p>
   </div>
 
   <h2>Still need help?</h2>
@@ -120,8 +132,8 @@ footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align
 <footer>
   <div class="footer-logo">Solas</div>
   <div class="footer-links">
-    <a href="https://jwill0830.github.io/myai-website/Privacy.html">Privacy</a>
-    <a href="https://jwill0830.github.io/myai-website/TermsOfService.html">Terms</a>
+    <a href="/privacy.html">Privacy</a>
+    <a href="/tos.html">Terms</a>
     <a href="https://jwill0830.github.io/myai-website/CustomerSupport.html">Support</a>
     <a href="mailto:jack@trysolasapp.com">Contact</a>
   </div>
