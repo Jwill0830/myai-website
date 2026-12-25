@@ -12,7 +12,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from validate_site import main, validate_site
+from validate_site import (
+    EXPECTED_CANONICALS,
+    REQUIRED_SITEMAP_LASTMOD,
+    REQUIRED_SITEMAP_URLS,
+    main,
+    validate_site,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 MINIMAL_PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -20,6 +28,17 @@ MINIMAL_PAGE = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{title}</title>
+<meta name="description" content="{description}">
+<link rel="canonical" href="{canonical}">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:site_name" content="Solas">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{description}">
+<meta property="og:url" content="{canonical}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{description}">
 {extra_head}
 </head>
 <body>
@@ -28,15 +47,73 @@ MINIMAL_PAGE = """<!DOCTYPE html>
 </html>
 """
 
+SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{urls}
+</urlset>
+"""
 
-def write_page(root: Path, name: str, *, title: str = "Page", extra_head: str = "", body: str = "<p>Hello</p>") -> Path:
+ROBOTS_TXT = """User-agent: *
+Allow: /
+Sitemap: https://get-solas.com/sitemap.xml
+"""
+
+SECURITY_TXT = """Contact: mailto:privacy@get-solas.com
+Contact: mailto:support@get-solas.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://get-solas.com/.well-known/security.txt
+"""
+
+
+def canonical_for(name: str) -> str:
+    filename = Path(name).name
+    if filename in EXPECTED_CANONICALS:
+        return EXPECTED_CANONICALS[filename]
+    stem = Path(filename).stem
+    if stem == "index":
+        return "https://get-solas.com/"
+    return f"https://get-solas.com/{stem}"
+
+
+def write_page(
+    root: Path,
+    name: str,
+    *,
+    title: str = "Page",
+    extra_head: str = "",
+    body: str = "<p>Hello</p>",
+    description: str = "Test page description.",
+    canonical: str | None = None,
+) -> Path:
     path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        MINIMAL_PAGE.format(title=title, extra_head=extra_head, body=body),
+        MINIMAL_PAGE.format(
+            title=title,
+            extra_head=extra_head,
+            body=body,
+            description=description,
+            canonical=canonical or canonical_for(name),
+        ),
         encoding="utf-8",
     )
     return path
+
+
+def write_seo_root_files(root: Path) -> None:
+    urls = "\n".join(
+        "  <url>\n"
+        f"    <loc>{loc}</loc>\n"
+        f"    <lastmod>{REQUIRED_SITEMAP_LASTMOD}</lastmod>\n"
+        "  </url>"
+        for loc in REQUIRED_SITEMAP_URLS
+    )
+    (root / "sitemap.xml").write_text(SITEMAP_XML.format(urls=urls), encoding="utf-8")
+    (root / "robots.txt").write_text(ROBOTS_TXT, encoding="utf-8")
+    well_known = root / ".well-known"
+    well_known.mkdir(exist_ok=True)
+    (well_known / "security.txt").write_text(SECURITY_TXT, encoding="utf-8")
 
 
 def codes(issues) -> set[str]:
@@ -48,6 +125,7 @@ class ValidateSiteTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         (self.root / "CNAME").write_text("get-solas.com\n", encoding="utf-8")
+        write_seo_root_files(self.root)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -96,6 +174,7 @@ class ValidateSiteTests(unittest.TestCase):
                 '<a href="https://jwill0830.github.io/myai-website/CustomerSupport.html">Support</a>'
             ),
         )
+        write_page(self.root, "index.html", title="Home")
         write_page(self.root, "privacy.html", title="Privacy")
         write_page(self.root, "tos.html", title="Terms")
         write_page(self.root, "CustomerSupport.html", title="Support")
@@ -278,6 +357,104 @@ class ValidateSiteTests(unittest.TestCase):
         write_page(self.root, "index.html", body='<a href="Privacy.html">Privacy</a>')
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--root", str(self.root)]), 1)
+
+    def test_missing_description_fails(self) -> None:
+        write_page(self.root, "index.html")
+        html = (self.root / "index.html").read_text(encoding="utf-8")
+        html = html.replace('<meta name="description" content="Test page description.">\n', "")
+        (self.root / "index.html").write_text(html, encoding="utf-8")
+        issues = validate_site(self.root)
+        self.assertIn("meta-description", codes(issues))
+
+    def test_missing_canonical_fails(self) -> None:
+        write_page(self.root, "privacy.html", title="Privacy")
+        html = (self.root / "privacy.html").read_text(encoding="utf-8")
+        html = html.replace('<link rel="canonical" href="https://get-solas.com/privacy">\n', "")
+        (self.root / "privacy.html").write_text(html, encoding="utf-8")
+        issues = validate_site(self.root)
+        self.assertIn("canonical-missing", codes(issues))
+
+    def test_wrong_canonical_url_fails(self) -> None:
+        write_page(
+            self.root,
+            "tos.html",
+            title="Terms",
+            canonical="https://get-solas.com/terms",
+        )
+        issues = validate_site(self.root)
+        self.assertIn("canonical-url", codes(issues))
+
+    def test_missing_og_and_referrer_fail(self) -> None:
+        write_page(self.root, "index.html")
+        html = (self.root / "index.html").read_text(encoding="utf-8")
+        html = html.replace('<meta property="og:title" content="Page">\n', "")
+        html = html.replace('<meta property="og:description" content="Test page description.">\n', "")
+        html = html.replace('<meta property="og:url" content="https://get-solas.com/">\n', "")
+        html = html.replace(
+            '<meta name="referrer" content="strict-origin-when-cross-origin">\n',
+            "",
+        )
+        (self.root / "index.html").write_text(html, encoding="utf-8")
+        found = codes(validate_site(self.root))
+        self.assertIn("og-missing", found)
+        self.assertIn("referrer-policy", found)
+
+    def test_missing_sitemap_fails(self) -> None:
+        write_page(self.root, "index.html")
+        (self.root / "sitemap.xml").unlink()
+        issues = validate_site(self.root)
+        self.assertIn("sitemap-missing", codes(issues))
+
+    def test_invalid_sitemap_fails(self) -> None:
+        write_page(self.root, "index.html")
+        (self.root / "sitemap.xml").write_text("<urlset><url></urlset>", encoding="utf-8")
+        issues = validate_site(self.root)
+        self.assertIn("sitemap-invalid", codes(issues))
+
+    def test_missing_robots_fails(self) -> None:
+        write_page(self.root, "index.html")
+        (self.root / "robots.txt").unlink()
+        issues = validate_site(self.root)
+        self.assertIn("robots-missing", codes(issues))
+
+    def test_missing_security_txt_fails(self) -> None:
+        write_page(self.root, "index.html")
+        (self.root / ".well-known" / "security.txt").unlink()
+        issues = validate_site(self.root)
+        self.assertIn("security-txt-missing", codes(issues))
+
+    def test_repository_pages_include_required_seo_tags(self) -> None:
+        required_files = [
+            "index.html",
+            "Marketing.html",
+            "privacy.html",
+            "tos.html",
+            "aup.html",
+            "CustomerSupport.html",
+            "delete-account.html",
+        ]
+        for name in required_files:
+            raw = (REPO_ROOT / name).read_text(encoding="utf-8")
+            self.assertIn('<meta name="description"', raw, msg=name)
+            self.assertIn('<link rel="canonical"', raw, msg=name)
+            self.assertIn('property="og:title"', raw, msg=name)
+            self.assertIn('property="og:description"', raw, msg=name)
+            self.assertIn('property="og:url"', raw, msg=name)
+            self.assertIn(
+                '<meta name="referrer" content="strict-origin-when-cross-origin">',
+                raw,
+                msg=name,
+            )
+            self.assertIn(f'href="{EXPECTED_CANONICALS[name]}"', raw, msg=name)
+
+    def test_repository_static_seo_files_exist(self) -> None:
+        self.assertTrue((REPO_ROOT / "sitemap.xml").is_file())
+        self.assertTrue((REPO_ROOT / "robots.txt").is_file())
+        self.assertTrue((REPO_ROOT / ".well-known" / "security.txt").is_file())
+
+    def test_repository_site_validates(self) -> None:
+        issues = validate_site(REPO_ROOT)
+        self.assertEqual(issues, [], msg="\n".join(issue.format() for issue in issues))
 
 
 if __name__ == "__main__":

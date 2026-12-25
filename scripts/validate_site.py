@@ -3,7 +3,9 @@
 
 Checks every .html file for structure, internal href/src targets (including
 GitHub Pages pretty URLs and same-site absolute links), and basic hygiene
-(secrets, meta tags, https canonicals). External URLs are never fetched.
+(secrets, meta tags, https canonicals, SEO tags, referrer policy). Also
+validates sitemap.xml, robots.txt, and .well-known/security.txt. External
+URLs are never fetched.
 
 Usage:
   python3 scripts/validate_site.py
@@ -20,6 +22,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterable
+import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlparse
 
 VOID_TAGS = frozenset(
@@ -85,6 +88,34 @@ HREF_IN_TAG_RE = re.compile(
     r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
     re.IGNORECASE,
 )
+LINK_TAG_RE = re.compile(r"<link\b([^>]*?)(/?)>", re.IGNORECASE | re.DOTALL)
+
+SITE_ORIGIN = "https://get-solas.com"
+EXPECTED_CANONICALS = {
+    "index.html": f"{SITE_ORIGIN}/",
+    "Marketing.html": f"{SITE_ORIGIN}/",
+    "privacy.html": f"{SITE_ORIGIN}/privacy",
+    "tos.html": f"{SITE_ORIGIN}/tos",
+    "aup.html": f"{SITE_ORIGIN}/aup",
+    "CustomerSupport.html": f"{SITE_ORIGIN}/CustomerSupport",
+    "delete-account.html": f"{SITE_ORIGIN}/delete-account",
+}
+REQUIRED_SITEMAP_URLS = (
+    f"{SITE_ORIGIN}/",
+    f"{SITE_ORIGIN}/privacy",
+    f"{SITE_ORIGIN}/tos",
+    f"{SITE_ORIGIN}/aup",
+    f"{SITE_ORIGIN}/CustomerSupport",
+    f"{SITE_ORIGIN}/delete-account",
+)
+REQUIRED_SITEMAP_LASTMOD = "2026-12-24"
+REQUIRED_REFERRER = "strict-origin-when-cross-origin"
+REQUIRED_SECURITY_CONTACTS = (
+    "mailto:privacy@get-solas.com",
+    "mailto:support@get-solas.com",
+)
+REQUIRED_SECURITY_EXPIRES = "2027-12-31T23:59:59.000Z"
+REQUIRED_SECURITY_CANONICAL = f"{SITE_ORIGIN}/.well-known/security.txt"
 
 SKIP_DIR_NAMES = frozenset({".git", ".github", "__pycache__", "node_modules"})
 TEXT_SUFFIXES = frozenset(
@@ -309,6 +340,7 @@ def parse_html_file(root: Path, path: Path) -> ParsedPage:
 
     page.issues.extend(check_meta_tags(page.rel, raw))
     page.issues.extend(check_canonical_and_https(page.rel, raw, page.refs))
+    page.issues.extend(check_seo_metadata(page.rel, raw))
     return page
 
 
@@ -396,6 +428,242 @@ def check_canonical_and_https(
                         f"External {attr} should use https://, found {value!r}",
                     )
                 )
+    return issues
+
+
+def parse_tag_attrs(inner: str) -> dict[str, str]:
+    attrs: dict[str, str] = {}
+    for attr_match in ATTR_RE.finditer(inner):
+        name = attr_match.group(1).lower()
+        double, single, unquoted = attr_match.group(2), attr_match.group(3), attr_match.group(4)
+        if double is not None:
+            attrs[name] = double
+        elif single is not None:
+            attrs[name] = single
+        elif unquoted is not None:
+            attrs[name] = unquoted
+        else:
+            attrs[name] = ""
+    return attrs
+
+
+def collect_meta_values(raw: str) -> dict[str, list[str]]:
+    values: dict[str, list[str]] = {}
+    for match in META_TAG_RE.finditer(raw):
+        attrs = parse_tag_attrs(match.group(1))
+        content = attrs.get("content", "").strip()
+        for key in ("name", "property"):
+            ident = attrs.get(key, "").strip().lower()
+            if ident:
+                values.setdefault(ident, []).append(content)
+    return values
+
+
+def collect_canonical_hrefs(raw: str) -> list[str]:
+    hrefs: list[str] = []
+    for match in LINK_TAG_RE.finditer(raw):
+        attrs = parse_tag_attrs(match.group(1))
+        rel = attrs.get("rel", "").lower().split()
+        if "canonical" in rel:
+            hrefs.append(attrs.get("href", "").strip())
+    return hrefs
+
+
+def first_nonempty(values: list[str] | None) -> str:
+    if not values:
+        return ""
+    for value in values:
+        if value.strip():
+            return value.strip()
+    return ""
+
+
+def check_seo_metadata(rel: str, raw: str) -> list[Issue]:
+    issues: list[Issue] = []
+    metas = collect_meta_values(raw)
+    filename = Path(rel).name
+
+    description = first_nonempty(metas.get("description"))
+    if not description:
+        issues.append(Issue(rel, 1, "meta-description", 'Missing or empty <meta name="description">'))
+
+    canonicals = [href for href in collect_canonical_hrefs(raw) if href]
+    if not canonicals:
+        issues.append(Issue(rel, 1, "canonical-missing", 'Missing <link rel="canonical">'))
+    else:
+        expected = EXPECTED_CANONICALS.get(filename)
+        if expected and expected not in canonicals:
+            issues.append(
+                Issue(
+                    rel,
+                    1,
+                    "canonical-url",
+                    f"Canonical URL must be {expected!r}, found {canonicals[0]!r}",
+                )
+            )
+
+    required_og = {
+        "og:site_name": "Solas",
+        "og:type": "website",
+        "og:title": None,
+        "og:description": None,
+        "og:url": None,
+    }
+    for key, expected_value in required_og.items():
+        value = first_nonempty(metas.get(key))
+        if not value:
+            issues.append(Issue(rel, 1, "og-missing", f'Missing or empty <meta property="{key}">'))
+        elif expected_value is not None and value != expected_value:
+            issues.append(
+                Issue(rel, 1, "og-value", f'{key} must be {expected_value!r}, found {value!r}')
+            )
+
+    og_url = first_nonempty(metas.get("og:url"))
+    expected_canonical = EXPECTED_CANONICALS.get(filename)
+    if og_url and expected_canonical and og_url != expected_canonical:
+        issues.append(
+            Issue(rel, 1, "og-url", f"og:url must be {expected_canonical!r}, found {og_url!r}")
+        )
+
+    twitter_card = first_nonempty(metas.get("twitter:card"))
+    if twitter_card != "summary":
+        issues.append(
+            Issue(rel, 1, "twitter-card", 'twitter:card must be "summary"')
+        )
+    for key in ("twitter:title", "twitter:description"):
+        if not first_nonempty(metas.get(key)):
+            issues.append(Issue(rel, 1, "twitter-missing", f'Missing or empty <meta name="{key}">'))
+
+    referrer = first_nonempty(metas.get("referrer"))
+    if referrer != REQUIRED_REFERRER:
+        issues.append(
+            Issue(
+                rel,
+                1,
+                "referrer-policy",
+                f'<meta name="referrer"> must be {REQUIRED_REFERRER!r}',
+            )
+        )
+    return issues
+
+
+def check_sitemap(root: Path) -> list[Issue]:
+    path = root / "sitemap.xml"
+    rel = "sitemap.xml"
+    if not path.is_file():
+        return [Issue(rel, 0, "sitemap-missing", "Missing sitemap.xml")]
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [Issue(rel, 0, "sitemap-invalid", "sitemap.xml is not valid UTF-8")]
+
+    issues: list[Issue] = []
+    try:
+        tree = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        return [Issue(rel, 0, "sitemap-invalid", f"sitemap.xml is not valid XML: {exc}")]
+
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    tag = tree.tag
+    if tag not in {"urlset", "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"}:
+        issues.append(Issue(rel, 1, "sitemap-invalid", "sitemap.xml root element must be urlset"))
+        return issues
+
+    found: dict[str, str] = {}
+    urls = tree.findall("sm:url", ns) or tree.findall("url")
+    for url_el in urls:
+        loc_el = url_el.find("sm:loc", ns)
+        if loc_el is None:
+            loc_el = url_el.find("loc")
+        lastmod_el = url_el.find("sm:lastmod", ns)
+        if lastmod_el is None:
+            lastmod_el = url_el.find("lastmod")
+        loc = (loc_el.text or "").strip() if loc_el is not None else ""
+        lastmod = (lastmod_el.text or "").strip() if lastmod_el is not None else ""
+        if loc:
+            found[loc] = lastmod
+
+    for required in REQUIRED_SITEMAP_URLS:
+        if required not in found:
+            issues.append(Issue(rel, 1, "sitemap-url", f"sitemap.xml is missing {required}"))
+        elif found[required] != REQUIRED_SITEMAP_LASTMOD:
+            issues.append(
+                Issue(
+                    rel,
+                    1,
+                    "sitemap-lastmod",
+                    f"{required} lastmod must be {REQUIRED_SITEMAP_LASTMOD}, found {found[required]!r}",
+                )
+            )
+    return issues
+
+
+def check_robots(root: Path) -> list[Issue]:
+    path = root / "robots.txt"
+    rel = "robots.txt"
+    if not path.is_file():
+        return [Issue(rel, 0, "robots-missing", "Missing robots.txt")]
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [Issue(rel, 0, "robots-invalid", "robots.txt is not valid UTF-8")]
+
+    issues: list[Issue] = []
+    lines = [line.strip() for line in raw.splitlines() if line.strip() and not line.strip().startswith("#")]
+    lowered = [line.lower() for line in lines]
+    if "user-agent: *" not in lowered:
+        issues.append(Issue(rel, 1, "robots-invalid", "robots.txt must include 'User-agent: *'"))
+    if "allow: /" not in lowered:
+        issues.append(Issue(rel, 1, "robots-invalid", "robots.txt must include 'Allow: /'"))
+    sitemap_line = f"sitemap: {SITE_ORIGIN}/sitemap.xml"
+    if sitemap_line not in lowered:
+        issues.append(
+            Issue(rel, 1, "robots-invalid", f"robots.txt must declare Sitemap: {SITE_ORIGIN}/sitemap.xml")
+        )
+    if any(line.startswith("disallow: /") and line.split(":", 1)[1].strip() in {"/", "/*"} for line in lowered):
+        issues.append(Issue(rel, 1, "robots-invalid", "robots.txt must not disallow indexing of /"))
+    return issues
+
+
+def check_security_txt(root: Path) -> list[Issue]:
+    path = root / ".well-known" / "security.txt"
+    rel = ".well-known/security.txt"
+    if not path.is_file():
+        return [Issue(rel, 0, "security-txt-missing", "Missing .well-known/security.txt")]
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [Issue(rel, 0, "security-txt-invalid", "security.txt is not valid UTF-8")]
+
+    issues: list[Issue] = []
+    fields: dict[str, list[str]] = {}
+    for line_no, line in enumerate(raw.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if ":" not in stripped:
+            issues.append(Issue(rel, line_no, "security-txt-invalid", f"Malformed security.txt line: {stripped!r}"))
+            continue
+        name, value = stripped.split(":", 1)
+        fields.setdefault(name.strip().lower(), []).append(value.strip())
+
+    contacts = fields.get("contact", [])
+    for required in REQUIRED_SECURITY_CONTACTS:
+        if required not in contacts:
+            issues.append(Issue(rel, 1, "security-txt-invalid", f"security.txt must include Contact: {required}"))
+    expires_values = fields.get("expires", [])
+    if REQUIRED_SECURITY_EXPIRES not in expires_values:
+        issues.append(
+            Issue(rel, 1, "security-txt-invalid", f"security.txt Expires must be {REQUIRED_SECURITY_EXPIRES}")
+        )
+    languages = fields.get("preferred-languages", [])
+    if "en" not in languages:
+        issues.append(Issue(rel, 1, "security-txt-invalid", "security.txt Preferred-Languages must include en"))
+    canonicals = fields.get("canonical", [])
+    if REQUIRED_SECURITY_CANONICAL not in canonicals:
+        issues.append(
+            Issue(rel, 1, "security-txt-invalid", f"security.txt Canonical must be {REQUIRED_SECURITY_CANONICAL}")
+        )
     return issues
 
 
@@ -687,6 +955,9 @@ def validate_site(root: Path) -> list[Issue]:
         issues.extend(check_refs(root, page, pages_by_path, site_hosts, prefixes, id_cache))
 
     issues.extend(scan_secrets(root))
+    issues.extend(check_sitemap(root))
+    issues.extend(check_robots(root))
+    issues.extend(check_security_txt(root))
     issues.sort(key=lambda item: (item.path, item.line, item.code, item.message))
     return issues
 
@@ -703,7 +974,9 @@ def main(argv: list[str] | None = None) -> int:
     issues = validate_site(root)
     if not issues:
         html_count = len(iter_html_files(root))
-        print(f"OK: {html_count} HTML file(s) passed structure, link, and hygiene checks.")
+        print(
+            f"OK: {html_count} HTML file(s) passed structure, link, SEO, and hygiene checks."
+        )
         return 0
     print(f"FAILED: {len(issues)} issue(s) found\n")
     for issue in issues:

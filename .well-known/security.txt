@@ -1,0 +1,5 @@
+Contact: mailto:privacy@get-solas.com
+Contact: mailto:support@get-solas.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://get-solas.com/.well-known/security.txt
