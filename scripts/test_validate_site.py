@@ -19,6 +19,8 @@ MINIMAL_PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>{title}</title>
 {extra_head}
 </head>
@@ -278,6 +280,85 @@ class ValidateSiteTests(unittest.TestCase):
         write_page(self.root, "index.html", body='<a href="Privacy.html">Privacy</a>')
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--root", str(self.root)]), 1)
+
+    def test_missing_referrer_meta_fails(self) -> None:
+        (self.root / "index.html").write_text(
+            """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'">
+<title>Home</title>
+</head>
+<body><p>Hi</p></body>
+</html>
+""",
+            encoding="utf-8",
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-referrer", codes(issues))
+
+    def test_missing_csp_meta_fails(self) -> None:
+        (self.root / "index.html").write_text(
+            """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Home</title>
+</head>
+<body><p>Hi</p></body>
+</html>
+""",
+            encoding="utf-8",
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-csp", codes(issues))
+
+    def test_csp_meta_with_frame_ancestors_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            extra_head=(
+                '<meta http-equiv="Content-Security-Policy" '
+                'content="default-src \'self\'; frame-ancestors \'none\'">'
+            ),
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-csp-frame-ancestors", codes(issues))
+
+    def test_blank_target_without_rel_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank">Example</a>',
+        )
+        issues = validate_site(self.root)
+        self.assertIn("link-blank-rel", codes(issues))
+
+    def test_blank_target_missing_noreferrer_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank" rel="noopener">Example</a>',
+        )
+        issues = validate_site(self.root)
+        self.assertIn("link-blank-rel", codes(issues))
+
+    def test_blank_target_with_noopener_noreferrer_passes(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank" rel="noopener noreferrer">Example</a>',
+        )
+        self.assertEqual(validate_site(self.root), [])
+
+    def test_repository_html_pages_include_security_headers(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        issues = validate_site(repo_root)
+        self.assertEqual(issues, [], msg="\n".join(issue.format() for issue in issues))
 
 
 if __name__ == "__main__":
