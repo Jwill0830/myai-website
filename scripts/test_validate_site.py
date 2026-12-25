@@ -27,10 +27,11 @@ MINIMAL_PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>{title}</title>
 <meta name="description" content="{description}">
 <link rel="canonical" href="{canonical}">
-<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:site_name" content="Solas">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{title}">
@@ -433,6 +434,7 @@ class ValidateSiteTests(unittest.TestCase):
             "CustomerSupport.html",
             "delete-account.html",
         ]
+        referrer_tag = '<meta name="referrer" content="strict-origin-when-cross-origin">'
         for name in required_files:
             raw = (REPO_ROOT / name).read_text(encoding="utf-8")
             self.assertIn('<meta name="description"', raw, msg=name)
@@ -440,20 +442,97 @@ class ValidateSiteTests(unittest.TestCase):
             self.assertIn('property="og:title"', raw, msg=name)
             self.assertIn('property="og:description"', raw, msg=name)
             self.assertIn('property="og:url"', raw, msg=name)
-            self.assertIn(
-                '<meta name="referrer" content="strict-origin-when-cross-origin">',
-                raw,
-                msg=name,
-            )
+            self.assertEqual(raw.count(referrer_tag), 1, msg=name)
+            self.assertIn('http-equiv="Content-Security-Policy"', raw, msg=name)
             self.assertIn(f'href="{EXPECTED_CANONICALS[name]}"', raw, msg=name)
 
     def test_repository_static_seo_files_exist(self) -> None:
         self.assertTrue((REPO_ROOT / "sitemap.xml").is_file())
         self.assertTrue((REPO_ROOT / "robots.txt").is_file())
         self.assertTrue((REPO_ROOT / ".well-known" / "security.txt").is_file())
+        self.assertTrue((REPO_ROOT / ".nojekyll").is_file())
 
     def test_repository_site_validates(self) -> None:
         issues = validate_site(REPO_ROOT)
+        self.assertEqual(issues, [], msg="\n".join(issue.format() for issue in issues))
+
+    def test_missing_referrer_meta_fails(self) -> None:
+        (self.root / "index.html").write_text(
+            """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'">
+<title>Home</title>
+</head>
+<body><p>Hi</p></body>
+</html>
+""",
+            encoding="utf-8",
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-referrer", codes(issues))
+
+    def test_missing_csp_meta_fails(self) -> None:
+        (self.root / "index.html").write_text(
+            """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Home</title>
+</head>
+<body><p>Hi</p></body>
+</html>
+""",
+            encoding="utf-8",
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-csp", codes(issues))
+
+    def test_csp_meta_with_frame_ancestors_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            extra_head=(
+                '<meta http-equiv="Content-Security-Policy" '
+                'content="default-src \'self\'; frame-ancestors \'none\'">'
+            ),
+        )
+        issues = validate_site(self.root)
+        self.assertIn("meta-csp-frame-ancestors", codes(issues))
+
+    def test_blank_target_without_rel_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank">Example</a>',
+        )
+        issues = validate_site(self.root)
+        self.assertIn("link-blank-rel", codes(issues))
+
+    def test_blank_target_missing_noreferrer_fails(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank" rel="noopener">Example</a>',
+        )
+        issues = validate_site(self.root)
+        self.assertIn("link-blank-rel", codes(issues))
+
+    def test_blank_target_with_noopener_noreferrer_passes(self) -> None:
+        write_page(
+            self.root,
+            "index.html",
+            body='<a href="https://example.com" target="_blank" rel="noopener noreferrer">Example</a>',
+        )
+        self.assertEqual(validate_site(self.root), [])
+
+    def test_repository_html_pages_include_security_headers(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        issues = validate_site(repo_root)
         self.assertEqual(issues, [], msg="\n".join(issue.format() for issue in issues))
 
 
