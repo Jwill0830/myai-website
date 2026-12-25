@@ -36,7 +36,7 @@ h2{font-size:22px;font-weight:500;margin-bottom:20px;font-family:var(--serif);le
 .faq-a{max-height:0;overflow:hidden;transition:max-height 0.3s ease,padding 0.3s ease}
 .faq-a-inner{padding:0 24px 20px;font-size:14px;color:var(--text2);font-weight:300;line-height:1.7}
 .faq-item.open .faq-arrow{transform:rotate(180deg)}
-.faq-item.open .faq-a{max-height:420px}
+.faq-item.open .faq-a{max-height:640px}
 .faq-a-inner a{color:var(--accent);text-decoration:none}
 .faq-a-inner a:hover{text-decoration:underline}
 .account-deletion{background:var(--bg2);border:0.5px solid var(--border2);border-radius:20px;padding:32px;margin-bottom:48px}
@@ -98,11 +98,11 @@ footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align
     </div>
     <div class="faq-item">
       <button class="faq-q" onclick="toggle(this)">How do I cancel my Pro subscription? <span class="faq-arrow">▾</span></button>
-      <div class="faq-a"><div class="faq-a-inner">Subscriptions are managed through the App Store. Go to Settings → Apple ID → Subscriptions → Solas → Cancel. You'll keep Pro access until your current billing period ends. We don't process cancellations directly — this must be done through Apple.</div></div>
+      <div class="faq-a"><div class="faq-a-inner">Apple App Store subscriptions for Solas Pro are managed and canceled in iOS Settings → Apple ID → Subscriptions. Open Settings, tap your Apple ID, tap Subscriptions, select Solas, and cancel. You'll keep Pro access until your current billing period ends. Apple In-App Purchase subscriptions cannot be canceled inside the Solas app or by emailing support. If you subscribed on the web, cancel through the Stripe billing method used at purchase. Deleting your Solas account does not cancel an Apple subscription; cancel it separately in iOS Settings → Apple ID → Subscriptions.</div></div>
     </div>
     <div class="faq-item">
       <button class="faq-q" onclick="toggle(this)">How do I delete my account and data? <span class="faq-arrow">▾</span></button>
-      <div class="faq-a"><div class="faq-a-inner">You can delete your account in the app: Profile → Account Settings → Delete Account. You can also request deletion by email. Full instructions, including what is deleted, are on our <a href="/delete-account">account deletion page</a>.</div></div>
+      <div class="faq-a"><div class="faq-a-inner">You can delete your account in the app: Profile → Account Settings → Delete Account. You can also request deletion by email. Full instructions, including what is deleted, are on our <a href="/delete-account">account deletion page</a>. Deleting your account does not cancel an Apple App Store subscription. Cancel Solas Pro separately in iOS Settings → Apple ID → Subscriptions so billing does not continue.</div></div>
     </div>
     <div class="faq-item">
       <button class="faq-q" onclick="toggle(this)">Why isn't my wearable data showing up? <span class="faq-arrow">▾</span></button>
@@ -116,7 +116,7 @@ footer{border-top:0.5px solid var(--border);padding:32px 48px;display:flex;align
 
   <h2>Account deletion</h2>
   <div class="account-deletion">
-    <p>You can delete your Solas account in the app or by email. See <a href="/delete-account">Delete your Solas account</a> for both paths, what data is removed, and a link to our Privacy Policy.</p>
+    <p>You can delete your Solas account in the app or by email. See <a href="/delete-account">Delete your Solas account</a> for both paths, what data is removed, and a link to our Privacy Policy. Account deletion does not cancel an Apple App Store subscription; cancel Solas Pro in iOS Settings → Apple ID → Subscriptions.</p>
   </div>
 
   <h2>Still need help?</h2>
