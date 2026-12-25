@@ -3,7 +3,8 @@
 
 Checks every .html file for structure, internal href/src targets (including
 GitHub Pages pretty URLs and same-site absolute links), and basic hygiene
-(secrets, meta tags, https canonicals). External URLs are never fetched.
+(secrets, meta tags, https canonicals, referrer/CSP meta, and target=_blank
+rel tokens). External URLs are never fetched.
 
 Usage:
   python3 scripts/validate_site.py
@@ -85,6 +86,8 @@ HREF_IN_TAG_RE = re.compile(
     r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
     re.IGNORECASE,
 )
+ANCHOR_TAG_RE = re.compile(r"<a\b([^>]*)>", re.IGNORECASE | re.DOTALL)
+REQUIRED_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 SKIP_DIR_NAMES = frozenset({".git", ".github", "__pycache__", "node_modules"})
 TEXT_SUFFIXES = frozenset(
@@ -308,6 +311,8 @@ def parse_html_file(root: Path, path: Path) -> ParsedPage:
         page.issues.append(Issue(page.rel, line, "html-unclosed", f"Unclosed <{tag}>"))
 
     page.issues.extend(check_meta_tags(page.rel, raw))
+    page.issues.extend(check_security_headers(page.rel, raw))
+    page.issues.extend(check_blank_target_rel(page.rel, raw))
     page.issues.extend(check_canonical_and_https(page.rel, raw, page.refs))
     return page
 
@@ -347,6 +352,100 @@ def check_meta_tags(rel: str, raw: str) -> list[Issue]:
         if ">" not in snippet:
             line = raw.count("\n", 0, match.start()) + 1
             issues.append(Issue(rel, line, "meta-broken", "Unclosed <meta> tag"))
+    return issues
+
+
+def parse_tag_attrs(inner: str) -> dict[str, str]:
+    attrs: dict[str, str] = {}
+    for attr_match in ATTR_RE.finditer(inner):
+        name = attr_match.group(1).lower()
+        double, single, unquoted = attr_match.group(2), attr_match.group(3), attr_match.group(4)
+        if double is not None:
+            attrs[name] = double
+        elif single is not None:
+            attrs[name] = single
+        elif unquoted is not None:
+            attrs[name] = unquoted
+        else:
+            attrs[name] = ""
+    return attrs
+
+
+def check_security_headers(rel: str, raw: str) -> list[Issue]:
+    issues: list[Issue] = []
+    has_referrer = False
+    has_csp = False
+    for match in META_TAG_RE.finditer(raw):
+        line = raw.count("\n", 0, match.start()) + 1
+        attrs = parse_tag_attrs(match.group(1))
+        name = attrs.get("name", "").strip().lower()
+        http_equiv = attrs.get("http-equiv", "").strip().lower()
+        content = attrs.get("content", "").strip()
+        if name == "referrer":
+            has_referrer = True
+            if content.lower() != REQUIRED_REFERRER_POLICY:
+                issues.append(
+                    Issue(
+                        rel,
+                        line,
+                        "meta-referrer",
+                        f'referrer meta content must be "{REQUIRED_REFERRER_POLICY}", found {content!r}',
+                    )
+                )
+        if http_equiv == "content-security-policy":
+            has_csp = True
+            if not content:
+                issues.append(
+                    Issue(rel, line, "meta-csp", "Content-Security-Policy meta tag is missing content")
+                )
+            elif re.search(r"\bframe-ancestors\b", content, flags=re.IGNORECASE):
+                issues.append(
+                    Issue(
+                        rel,
+                        line,
+                        "meta-csp-frame-ancestors",
+                        "Content-Security-Policy meta tag must not include frame-ancestors",
+                    )
+                )
+    if not has_referrer:
+        issues.append(
+            Issue(
+                rel,
+                1,
+                "meta-referrer",
+                f'Missing <meta name="referrer" content="{REQUIRED_REFERRER_POLICY}">',
+            )
+        )
+    if not has_csp:
+        issues.append(
+            Issue(
+                rel,
+                1,
+                "meta-csp",
+                'Missing <meta http-equiv="Content-Security-Policy"> tag',
+            )
+        )
+    return issues
+
+
+def check_blank_target_rel(rel: str, raw: str) -> list[Issue]:
+    issues: list[Issue] = []
+    for match in ANCHOR_TAG_RE.finditer(raw):
+        attrs = parse_tag_attrs(match.group(1))
+        if attrs.get("target", "").strip().lower() != "_blank":
+            continue
+        line = raw.count("\n", 0, match.start()) + 1
+        rel_tokens = {token.lower() for token in attrs.get("rel", "").split()}
+        missing = [token for token in ("noopener", "noreferrer") if token not in rel_tokens]
+        if missing:
+            issues.append(
+                Issue(
+                    rel,
+                    line,
+                    "link-blank-rel",
+                    'target="_blank" links must include rel="noopener noreferrer"',
+                )
+            )
     return issues
 
 
@@ -703,7 +802,7 @@ def main(argv: list[str] | None = None) -> int:
     issues = validate_site(root)
     if not issues:
         html_count = len(iter_html_files(root))
-        print(f"OK: {html_count} HTML file(s) passed structure, link, and hygiene checks.")
+        print(f"OK: {html_count} HTML file(s) passed structure, link, hygiene, and security-header checks.")
         return 0
     print(f"FAILED: {len(issues)} issue(s) found\n")
     for issue in issues:
